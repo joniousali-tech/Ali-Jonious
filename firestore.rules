@@ -1,0 +1,255 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =====================================================
+    // PRIMITIVE HELPERS
+    // =====================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'joniousali@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // =====================================================
+    // VALIDATION BLUEPRINTS
+    // =====================================================
+    function isValidProfileInfo(p) {
+      return p is map
+        && p.keys().hasAll(['displayName', 'email', 'photoURL'])
+        && p.keys().hasOnly(['displayName', 'email', 'photoURL'])
+        && p.displayName is string && p.displayName.size() <= 120
+        && p.email is string && p.email.size() <= 254
+        && p.photoURL is string && p.photoURL.size() <= 1000;
+    }
+
+    function isValidPreferences(prefs) {
+      return prefs is map
+        && prefs.keys().hasAll(['theme', 'language', 'aiStyle'])
+        && prefs.keys().hasOnly(['theme', 'language', 'aiStyle'])
+        && prefs.theme in ['dark', 'light']
+        && prefs.language in ['en', 'fa']
+        && prefs.aiStyle in ['standard', 'concise', 'detailed', 'academic', 'friendly', 'critical'];
+    }
+
+    function isValidUserAccount(data, uid) {
+      return data.keys().hasAll(['uid', 'profile', 'preferences', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'profile', 'preferences', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && isValidProfileInfo(data.profile)
+        && isValidPreferences(data.preferences)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, uid) {
+      return data.keys().hasAll(['ownerId', 'title', 'createdAt', 'updatedAt', 'lastMessageAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'createdAt', 'updatedAt', 'lastMessageAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.lastMessageAt is timestamp;
+    }
+
+    function isValidChatMessage(data, uid, convId) {
+      return data.keys().hasAll(['ownerId', 'conversationId', 'role', 'content', 'style', 'timestamp'])
+        && data.keys().hasOnly(['ownerId', 'conversationId', 'role', 'content', 'style', 'timestamp'])
+        && isValidId(data.ownerId)
+        && data.ownerId == uid
+        && isValidId(data.conversationId)
+        && data.conversationId == convId
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 50000
+        && data.style in ['standard', 'concise', 'detailed', 'academic', 'friendly', 'critical']
+        && data.timestamp is timestamp;
+    }
+
+    function isValidUserSetting(data, uid) {
+      return data.keys().hasAll(['ownerId', 'value', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'value', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == uid
+        && data.value is string && data.value.size() <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data, targetUid) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'grantedAt'])
+        && isValidId(data.uid)
+        && data.uid == targetUid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && isValidId(data.grantedBy)
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidAdminAuditLog(data) {
+      return data.keys().hasAll(['action', 'actorUid', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['action', 'actorUid', 'summary', 'createdAt'])
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && isValidId(data.actorUid)
+        && data.actorUid == request.auth.uid
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // =====================================================
+    // STARTUP CONNECTION CHECK
+    // =====================================================
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // =====================================================
+    // STRICT PRIVATE USER DATA ISOLATION
+    // Admins CANNOT read or write user private data.
+    // =====================================================
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+      allow create: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidUserAccount(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidUserAccount(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['profile', 'preferences', 'updatedAt']);
+      allow delete: if isValidId(uid) && isOwner(uid);
+
+      match /conversations/{conversationId} {
+        allow get: if isValidId(uid) && isValidId(conversationId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(conversationId)
+          && isValidConversation(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().lastMessageAt == request.time
+          && exists(/databases/$(database)/documents/users/$(uid));
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(conversationId)
+          && isValidConversation(incoming(), uid)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt', 'lastMessageAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt', 'lastMessageAt'])
+          );
+        allow delete: if isValidId(uid) && isValidId(conversationId) && isOwner(uid);
+
+        match /messages/{messageId} {
+          allow get: if isValidId(uid) && isValidId(conversationId) && isValidId(messageId) && isOwner(uid);
+          allow list: if isValidId(uid) && isValidId(conversationId) && isOwner(uid) && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(uid)
+            && isValidId(conversationId)
+            && isValidId(messageId)
+            && isValidChatMessage(incoming(), uid, conversationId)
+            && incoming().timestamp == request.time
+            && exists(/databases/$(database)/documents/users/$(uid)/conversations/$(conversationId));
+          allow update: if isVerifiedOwner(uid)
+            && isValidId(uid)
+            && isValidId(conversationId)
+            && isValidId(messageId)
+            && isValidChatMessage(incoming(), uid, conversationId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().conversationId == existing().conversationId
+            && incoming().role == existing().role
+            && incoming().timestamp == existing().timestamp
+            && incoming().diff(existing()).affectedKeys().hasOnly(['content']);
+          allow delete: if isValidId(uid) && isValidId(conversationId) && isValidId(messageId) && isOwner(uid);
+        }
+      }
+
+      match /settings/{settingId} {
+        allow get: if isValidId(uid) && isValidId(settingId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(settingId)
+          && isValidUserSetting(incoming(), uid)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(uid));
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(settingId)
+          && isValidUserSetting(incoming(), uid)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['value', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(settingId) && isOwner(uid);
+      }
+    }
+
+    // =====================================================
+    // ADMIN ROLE REGISTRY & AUDIT LOGS
+    // =====================================================
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(uid)
+        && isValidAdminRole(incoming(), uid)
+        && incoming().grantedBy == request.auth.uid
+        && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAdminAuditLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

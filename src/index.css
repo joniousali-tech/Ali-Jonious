@@ -1,0 +1,155 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-main: #F6F8FC;
+  --bg-secondary: #EDF2F9;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F8FAFD;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --accent-blue: #2563EB;
+  --accent-purple: #6D28D9;
+  --border-subtle: rgba(15, 23, 42, 0.11);
+  --ambient-glow: radial-gradient(circle at 18% 0%, rgba(37, 99, 235, 0.06), transparent 44%),
+                  radial-gradient(circle at 86% 12%, rgba(109, 40, 217, 0.05), transparent 40%);
+}
+
+html.dark {
+  --bg-main: #080D18;
+  --bg-secondary: #0D1423;
+  --bg-card: #152136;
+  --bg-elevated: #1B2A44;
+  --text-primary: #F4F7FC;
+  --text-secondary: #A7B3C5;
+  --accent-blue: #55A7FF;
+  --accent-purple: #8A75FF;
+  --border-subtle: rgba(160, 180, 210, 0.13);
+  --ambient-glow: radial-gradient(circle at 18% 0%, rgba(85, 167, 255, 0.09), transparent 44%),
+                  radial-gradient(circle at 86% 12%, rgba(138, 117, 255, 0.08), transparent 40%);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: 'DM Sans', 'Plus Jakarta Sans', 'Vazirmatn', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html[dir='rtl'] {
+    font-family: 'Vazirmatn', 'DM Sans', system-ui, sans-serif;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-main);
+    background-image: var(--ambient-glow);
+    background-attachment: fixed;
+    color: var(--text-primary);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Plus Jakarta Sans', 'Vazirmatn', system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
+  html[dir='rtl'] h1,
+  html[dir='rtl'] h2,
+  html[dir='rtl'] h3,
+  html[dir='rtl'] h4 {
+    font-family: 'Vazirmatn', system-ui, sans-serif;
+  }
+
+  code, pre, .tabular-nums {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.hepo-surface-main {
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+}
+
+.hepo-surface-secondary {
+  background-color: var(--bg-secondary);
+  border-color: var(--border-subtle);
+}
+
+.hepo-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.hepo-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.hepo-border {
+  border-color: var(--border-subtle);
+}
+
+.hepo-text-muted {
+  color: var(--text-secondary);
+}
+
+/* Markdown & KaTeX prose styling */
+.hepo-prose p {
+  margin-bottom: 0.75rem;
+}
+.hepo-prose p:last-child {
+  margin-bottom: 0;
+}
+.hepo-prose pre {
+  margin: 0.75rem 0;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+}
+.hepo-prose code:not(pre code) {
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.375rem;
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.85em;
+}
+.hepo-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.875rem;
+}
+.hepo-prose th,
+.hepo-prose td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.5rem 0.75rem;
+  text-align: start;
+}
+.hepo-prose th {
+  background-color: var(--bg-secondary);
+  font-weight: 600;
+}
+.hepo-prose ul,
+.hepo-prose ol {
+  margin: 0.5rem 0 0.75rem;
+  padding-inline-start: 1.5rem;
+}
+.hepo-prose ul {
+  list-style-type: disc;
+}
+.hepo-prose ol {
+  list-style-type: decimal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
