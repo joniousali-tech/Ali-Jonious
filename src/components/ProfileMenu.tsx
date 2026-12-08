@@ -2,24 +2,34 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   Globe,
+  ImagePlus,
+  Layers,
   LogOut,
   MessageSquare,
   Moon,
+  Palette,
   Shield,
   Sun,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { translations } from '../i18n/translations';
+import {
+  getTranslations,
+  SUPPORTED_LOCALES,
+  type AppLocale,
+} from '../i18n/translations';
+import { getThemeDefinition } from '../themes/themes';
 
-export type AppRoute = 'home' | 'chat' | 'privacy' | 'admin' | 'auth';
+export type AppRoute = 'home' | 'chat' | 'suite' | 'studio' | 'privacy' | 'admin' | 'auth';
 
 interface ProfileMenuProps {
   onNavigate: (route: AppRoute) => void;
+  onOpenThemes: () => void;
 }
 
-export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onNavigate }) => {
-  const { user, preferences, updatePreferences, signOut } = useAuth();
-  const t = translations[preferences.language];
+export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onNavigate, onOpenThemes }) => {
+  const { user, locale, setLocale, preferences, updatePreferences, signOut } = useAuth();
+  const t = getTranslations(locale);
+  const activeTheme = getThemeDefinition(preferences.theme);
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -95,6 +105,30 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onNavigate }) => {
               type="button"
               onClick={() => {
                 setOpen(false);
+                onNavigate('suite');
+              }}
+              className="w-full px-3 py-2 rounded-lg text-sm flex items-center gap-2.5 hover:bg-black/5 dark:hover:bg-white/5 text-start"
+            >
+              <Layers className="w-4 h-4" style={{ color: 'var(--accent-red)' }} />
+              <span>{t.navSuite}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onNavigate('studio');
+              }}
+              className="w-full px-3 py-2 rounded-lg text-sm flex items-center gap-2.5 hover:bg-black/5 dark:hover:bg-white/5 text-start"
+            >
+              <ImagePlus className="w-4 h-4 hepo-text-muted" />
+              <span>{t.navStudio}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
                 onNavigate('privacy');
               }}
               className="w-full px-3 py-2 rounded-lg text-sm flex items-center gap-2.5 hover:bg-black/5 dark:hover:bg-white/5 text-start"
@@ -105,45 +139,62 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ onNavigate }) => {
           </div>
 
           <div className="py-2 px-3 space-y-2 border-b hepo-border">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span className="hepo-text-muted">{t.themeLabel}</span>
-              <button
-                type="button"
-                onClick={() =>
-                  void updatePreferences({
-                    theme: preferences.theme === 'dark' ? 'light' : 'dark',
-                  })
-                }
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md hepo-elevated font-medium"
-              >
-                {preferences.theme === 'dark' ? (
-                  <>
-                    <Moon className="w-3.5 h-3.5" />
-                    <span>{t.darkMode}</span>
-                  </>
-                ) : (
-                  <>
-                    <Sun className="w-3.5 h-3.5" />
-                    <span>{t.lightMode}</span>
-                  </>
-                )}
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenThemes();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md hepo-elevated font-medium max-w-[140px]"
+                >
+                  <Palette className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-red)' }} />
+                  <span className="truncate">
+                    {locale === 'fa' ? activeTheme.nameFa : activeTheme.nameEn}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Quick light/dark toggle"
+                  onClick={() =>
+                    void updatePreferences({
+                      theme: activeTheme.isDark ? 'light' : 'dark',
+                    })
+                  }
+                  className="p-1.5 rounded-md hepo-elevated"
+                >
+                  {activeTheme.isDark ? (
+                    <Sun className="w-3.5 h-3.5" style={{ color: 'var(--accent-red)' }} />
+                  ) : (
+                    <Moon className="w-3.5 h-3.5" style={{ color: 'var(--accent-red)' }} />
+                  )}
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
-              <span className="hepo-text-muted">{t.languageLabel}</span>
-              <button
-                type="button"
-                onClick={() =>
-                  void updatePreferences({
-                    language: preferences.language === 'en' ? 'fa' : 'en',
-                  })
-                }
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md hepo-elevated font-medium"
-              >
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="hepo-text-muted flex items-center gap-1">
                 <Globe className="w-3.5 h-3.5" />
-                <span>{preferences.language === 'en' ? 'English (LTR)' : 'فارسی (RTL)'}</span>
-              </button>
+                <span>{t.languageLabel}</span>
+              </span>
+              <select
+                aria-label={t.languageLabel}
+                value={locale}
+                onChange={(e) => void setLocale(e.target.value as AppLocale)}
+                className="px-2 py-1 rounded-md hepo-elevated font-medium text-xs focus:outline-none"
+              >
+                {SUPPORTED_LOCALES.map((loc) => (
+                  <option
+                    key={loc.code}
+                    value={loc.code}
+                    className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    {loc.nativeName}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 

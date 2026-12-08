@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { translations } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { authedFetch } from '../services/apiClient';
 
 interface AdminOverview {
@@ -11,6 +11,10 @@ interface AdminOverview {
     uptimeSeconds: number;
     aiModel: string;
     aiConfigured: boolean;
+    geminiConfigured?: boolean;
+    groqConfigured?: boolean;
+    openaiConfigured?: boolean;
+    deepseekConfigured?: boolean;
   };
   usage: {
     totalChatRequests: number;
@@ -24,8 +28,8 @@ interface AdminOverview {
 }
 
 export const AdminDashboard: React.FC = () => {
-  const { user, isAdmin, preferences } = useAuth();
-  const t = translations[preferences.language];
+  const { user, isAdmin, locale } = useAuth();
+  const t = getTranslations(locale);
 
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -115,7 +119,8 @@ export const AdminDashboard: React.FC = () => {
               <span className="text-xs hepo-text-muted">AI Chat Requests</span>
               <div className="text-2xl font-bold tabular-nums">{overview.usage.totalChatRequests}</div>
               <p className="text-xs hepo-text-muted">
-                AI Key: {overview.system.aiConfigured ? 'Configured' : 'Missing'}
+                Gemini: {overview.system.geminiConfigured ? 'Ready' : 'Missing'} · Groq:{' '}
+                {overview.system.groqConfigured ? 'Ready' : 'Off'}
               </p>
             </div>
           </div>

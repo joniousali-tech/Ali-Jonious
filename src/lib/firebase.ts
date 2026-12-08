@@ -3,9 +3,12 @@ import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import {
   doc,
   getDocFromServer,
+  getFirestore,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
+  type Firestore,
 } from 'firebase/firestore';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken, type AppCheck } from 'firebase/app-check';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -38,15 +41,35 @@ export interface FirestoreErrorInfo {
 
 const app = initializeApp(firebaseConfig);
 
-export const db = initializeFirestore(
-  app,
-  {
-    localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager(),
-    }),
-  },
-  firebaseConfig.firestoreDatabaseId
-);
+function createFirestoreClient(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalForceLongPolling: true,
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    try {
+      return initializeFirestore(
+        app,
+        {
+          experimentalForceLongPolling: true,
+          localCache: memoryLocalCache(),
+        },
+        firebaseConfig.firestoreDatabaseId
+      );
+    } catch {
+      return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    }
+  }
+}
+
+export const db: Firestore = createFirestoreClient();
 
 export const auth = getAuth(app);
 
@@ -102,11 +125,24 @@ export function handleFirestoreError(
 }
 
 async function testConnection(): Promise<void> {
+  if (typeof window === 'undefined' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Firestore connection check: client appears offline.');
+  } catch (firstErr) {
+    const msg = firstErr instanceof Error ? firstErr.message : '';
+    if (msg.includes('the client is offline') || msg.includes('unavailable')) {
+      // One brief retry for transient VPN/network handshakes on initial page load
+      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+      } catch (retryErr) {
+        const retryMsg = retryErr instanceof Error ? retryErr.message : '';
+        if (retryMsg.includes('the client is offline')) {
+          console.warn('Firestore connection check: operating in offline cache mode until network recovers.');
+        }
+      }
     }
   }
 }

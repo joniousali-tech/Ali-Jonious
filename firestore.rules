@@ -61,7 +61,13 @@ service cloud.firestore {
       return prefs is map
         && prefs.keys().hasAll(['theme', 'language', 'aiStyle'])
         && prefs.keys().hasOnly(['theme', 'language', 'aiStyle'])
-        && prefs.theme in ['dark', 'light']
+        && prefs.theme in [
+          'dark', 'light',
+          'ivory-gold', 'cobalt-snow', 'emerald-mint', 'sakura-blush', 'sand-terracotta',
+          'arctic-cyan', 'lavender-mist', 'matcha-cream', 'nordic-slate', 'coral-sunrise',
+          'midnight-gold', 'cyber-neon', 'royal-amethyst', 'emerald-matrix', 'deep-ocean',
+          'magma-ember', 'rose-noir', 'tokyo-synth', 'carbon-teal', 'space-indigo'
+        ]
         && prefs.language in ['en', 'fa']
         && prefs.aiStyle in ['standard', 'concise', 'detailed', 'academic', 'friendly', 'critical'];
     }
@@ -90,7 +96,7 @@ service cloud.firestore {
 
     function isValidChatMessage(data, uid, convId) {
       return data.keys().hasAll(['ownerId', 'conversationId', 'role', 'content', 'style', 'timestamp'])
-        && data.keys().hasOnly(['ownerId', 'conversationId', 'role', 'content', 'style', 'timestamp'])
+        && data.keys().hasOnly(['ownerId', 'conversationId', 'role', 'content', 'style', 'timestamp', 'attachmentNames'])
         && isValidId(data.ownerId)
         && data.ownerId == uid
         && isValidId(data.conversationId)
@@ -98,6 +104,15 @@ service cloud.firestore {
         && data.role in ['user', 'assistant']
         && data.content is string && data.content.size() >= 1 && data.content.size() <= 50000
         && data.style in ['standard', 'concise', 'detailed', 'academic', 'friendly', 'critical']
+        && (!('attachmentNames' in data) || (
+          data.attachmentNames is list
+          && data.attachmentNames.size() <= 4
+          && (data.attachmentNames.size() == 0 || (
+            data.attachmentNames[0] is string
+            && data.attachmentNames[0].size() >= 1
+            && data.attachmentNames[0].size() <= 160
+          ))
+        ))
         && data.timestamp is timestamp;
     }
 

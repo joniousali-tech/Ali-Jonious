@@ -7,7 +7,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { translations } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import {
   deleteAllConversations,
   deleteConversationCascade,
@@ -23,8 +23,8 @@ interface PrivacySettingsProps {
 }
 
 export const PrivacySettings: React.FC<PrivacySettingsProps> = ({ onNavigate }) => {
-  const { user, preferences, reauthenticateGoogle, signOut } = useAuth();
-  const t = translations[preferences.language];
+  const { user, locale, reauthenticateGoogle, signOut } = useAuth();
+  const t = getTranslations(locale);
 
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);

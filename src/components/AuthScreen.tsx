@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, Mail, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { translations } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import type { AppRoute } from './ProfileMenu';
 
 interface AuthScreenProps {
@@ -12,7 +12,7 @@ interface AuthScreenProps {
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess, onNavigate }) => {
   const {
     user,
-    preferences,
+    locale,
     signInWithGoogle,
     signInWithEmail,
     registerWithEmail,
@@ -24,7 +24,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess, onNavigate })
     clearError,
   } = useAuth();
 
-  const t = translations[preferences.language];
+  const t = getTranslations(locale);
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -152,7 +152,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess, onNavigate })
             <div
               className="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-white text-sm"
               style={{
-                background: 'linear-gradient(135deg, var(--accent-blue), var(--accent-purple))',
+                background: 'linear-gradient(135deg, var(--accent-red), var(--accent-red-deep))',
               }}
             >
               H
@@ -219,7 +219,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess, onNavigate })
 
         <div className="flex items-center gap-3 text-xs hepo-text-muted">
           <div className="h-px flex-1 bg-current opacity-20" />
-          <span>{preferences.language === 'fa' ? 'یا' : 'OR'}</span>
+          <span>{locale === 'fa' ? 'یا' : 'OR'}</span>
           <div className="h-px flex-1 bg-current opacity-20" />
         </div>
 

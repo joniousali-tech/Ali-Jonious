@@ -16,7 +16,16 @@
       "description": "Synced UI and AI assistant preferences.",
       "type": "object",
       "properties": {
-        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "theme": {
+          "type": "string",
+          "enum": [
+            "dark", "light",
+            "ivory-gold", "cobalt-snow", "emerald-mint", "sakura-blush", "sand-terracotta",
+            "arctic-cyan", "lavender-mist", "matcha-cream", "nordic-slate", "coral-sunrise",
+            "midnight-gold", "cyber-neon", "royal-amethyst", "emerald-matrix", "deep-ocean",
+            "magma-ember", "rose-noir", "tokyo-synth", "carbon-teal", "space-indigo"
+          ]
+        },
         "language": { "type": "string", "enum": ["en", "fa"] },
         "aiStyle": {
           "type": "string",
@@ -63,6 +72,10 @@
         "style": {
           "type": "string",
           "enum": ["standard", "concise", "detailed", "academic", "friendly", "critical"]
+        },
+        "attachmentNames": {
+          "type": "array",
+          "description": "Optional list of up to 4 attached filename labels (no binary blobs stored in Firestore)."
         },
         "timestamp": { "type": "string", "format": "date-time" }
       },

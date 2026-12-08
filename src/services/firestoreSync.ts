@@ -18,11 +18,12 @@ import {
 import { deleteUser, type User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import type { AiStyle, Language } from '../i18n/translations';
+import type { ThemeId } from '../themes/themes';
 
 export type SyncState = 'idle' | 'saving' | 'saved' | 'offline' | 'failed';
 
 export interface UserPreferences {
-  theme: 'dark' | 'light';
+  theme: ThemeId;
   language: Language;
   aiStyle: AiStyle;
 }
@@ -45,6 +46,7 @@ export interface ChatMessageRecord {
   role: 'user' | 'assistant';
   content: string;
   style: AiStyle;
+  attachmentNames?: string[];
   timestamp?: Timestamp;
   fromCache?: boolean;
   hasPendingWrites?: boolean;
@@ -68,7 +70,7 @@ export async function ensureUserDocument(user: User): Promise<void> {
         uid: user.uid,
         profile: profilePayload,
         preferences: {
-          theme: 'dark',
+          theme: 'light',
           language: 'en',
           aiStyle: 'standard',
         },
@@ -102,7 +104,7 @@ export function subscribeToUserPreferences(
       onChange((data.preferences as UserPreferences) ?? null);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.GET, path);
+      console.warn('Firestore preferences listener warning:', error?.code || error?.message);
     }
   );
 }
@@ -160,8 +162,8 @@ export function subscribeToConversations(
       onData(items, state);
     },
     (error) => {
+      console.warn('Firestore conversations listener warning:', path, error?.code || error?.message);
       onError(error);
-      handleFirestoreError(error, OperationType.LIST, path);
     }
   );
 }
@@ -197,8 +199,8 @@ export function subscribeToMessages(
       onData(items, state);
     },
     (error) => {
+      console.warn('Firestore messages listener warning:', path, error?.code || error?.message);
       onError(error);
-      handleFirestoreError(error, OperationType.LIST, path);
     }
   );
 }
@@ -249,10 +251,18 @@ export async function saveMessageIdempotent(
     role: 'user' | 'assistant';
     content: string;
     style: AiStyle;
+    attachmentNames?: string[];
   }
 ): Promise<void> {
   const path = `users/${uid}/conversations/${conversationId}/messages/${messageId}`;
   const safeContent = payload.content.slice(0, 50000);
+  const safeAttachments =
+    payload.attachmentNames && payload.attachmentNames.length > 0
+      ? payload.attachmentNames
+          .slice(0, 4)
+          .map((n) => n.trim().slice(0, 160))
+          .filter(Boolean)
+      : undefined;
   try {
     const batch = writeBatch(db);
     batch.set(doc(db, 'users', uid, 'conversations', conversationId, 'messages', messageId), {
@@ -261,6 +271,9 @@ export async function saveMessageIdempotent(
       role: payload.role,
       content: safeContent,
       style: payload.style,
+      ...(safeAttachments && safeAttachments.length > 0
+        ? { attachmentNames: safeAttachments }
+        : {}),
       timestamp: serverTimestamp(),
     });
     batch.update(doc(db, 'users', uid, 'conversations', conversationId), {
